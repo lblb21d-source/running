@@ -47,6 +47,28 @@ def unwrap_records(payload, preferred_keys=None):
     return []
 
 
+def activity_unique_key(act: dict) -> str:
+    if act.get("id"):
+        return f"id_{act['id']}"
+    d = act.get("date", "")
+    dist = round(float(act.get("distance_km") or 0) * 100)
+    dur = round(float(act.get("duration_sec") or 0))
+    return f"sig_{d}_{dist}_{dur}"
+
+
+def load_existing_activities(filepath: str) -> list:
+    if not os.path.exists(filepath):
+        return []
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            old = json.load(f)
+        if isinstance(old, dict) and isinstance(old.get("activities"), list):
+            return old["activities"]
+    except Exception as e:
+        print(f"Warning: could not read existing {filepath}: {e}")
+    return []
+
+
 def main():
     token = get_access_token(API_KEY)
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
@@ -54,18 +76,23 @@ def main():
     hkt = timezone(timedelta(hours=8))
     now = datetime.now(hkt)
     end_date = now.strftime("%Y-%m-%d")
-    start_60d = (now - timedelta(days=60)).strftime("%Y-%m-%d")
     start_7d = (now - timedelta(days=7)).strftime("%Y-%m-%d")
 
-    # 1. Fetch last 60 days of activities
-    raw_act_resp = safe_get(
-        "/activitylist-service/activities/search/activities",
-        headers,
-        params={"start": 0, "limit": 60, "startDate": start_60d, "endDate": end_date},
-    )
-    raw_activities = unwrap_records(raw_act_resp, ["activities", "activityList", "items"])
+    # 1. Fetch last 180 days of activities in two 90-day chunks to avoid API range limits
+    raw_activities = []
+    windows = [
+        ((now - timedelta(days=90)).strftime("%Y-%m-%d"), end_date),
+        ((now - timedelta(days=180)).strftime("%Y-%m-%d"), (now - timedelta(days=91)).strftime("%Y-%m-%d")),
+    ]
+    for w_start, w_end in windows:
+        resp_chunk = safe_get(
+            "/activitylist-service/activities/search/activities",
+            headers,
+            params={"start": 0, "limit": 100, "startDate": w_start, "endDate": w_end},
+        )
+        raw_activities.extend(unwrap_records(resp_chunk, ["activities", "activityList", "items"]))
 
-    activities = []
+    fetched_map = {}
     for a in raw_activities:
         act_type_obj = a.get("activityType")
         act_type = act_type_obj.get("typeKey", "running") if isinstance(act_type_obj, dict) else str(act_type_obj or "running")
@@ -77,7 +104,7 @@ def main():
         date_str = start_local[:10] if len(start_local) >= 10 else end_date
         pace_sec = round(dur_s / (dist_m / 1000.0)) if dist_m > 0 else 0
 
-        activities.append({
+        item = {
             "id": a.get("activityId"),
             "date": date_str,
             "startTimeLocal": start_local,
@@ -96,9 +123,21 @@ def main():
             "cadence": a.get("averageRunningCadenceInStepsPerMinute"),
             "elevation_gain": a.get("elevationGain"),
             "calories": a.get("calories"),
-        })
+        }
+        fetched_map[activity_unique_key(item)] = item
 
-    # 2. Fetch last 7 days of daily summaries (Resting HR)
+    # 2. Merge with existing archived records in data/garmin_data.json so historical data is never lost
+    out_path = "data/garmin_data.json"
+    existing_list = load_existing_activities(out_path)
+    merged_map = {}
+    for old_item in existing_list:
+        if isinstance(old_item, dict):
+            merged_map[activity_unique_key(old_item)] = old_item
+    merged_map.update(fetched_map)
+
+    activities = sorted(merged_map.values(), key=lambda x: x.get("startTimeLocal") or x.get("date") or "", reverse=True)
+
+    # 3. Fetch last 7 days of daily summaries (Resting HR)
     daily_resp = safe_get(
         "/usersummary-service/v2/dailysummaries",
         headers,
@@ -114,7 +153,6 @@ def main():
         None,
     )
 
-    # Fallback: check single-day heart rate endpoint if dailysummaries had no RHR
     if rhr is None:
         for offset in range(3):
             day_str = (now - timedelta(days=offset)).strftime("%Y-%m-%d")
@@ -123,12 +161,12 @@ def main():
                 rhr = hr_resp.get("restingHeartRate")
                 break
 
-    # 3. Fetch last 7 days of HRV
+    # 4. Fetch last 7 days of HRV
     hrv_resp = safe_get(f"/hrv-service/hrv/daily/{start_7d}/{end_date}", headers)
     hrv_summaries = unwrap_records(hrv_resp, ["hrvSummaries", "items"])
     latest_hrv = next((h for h in reversed(hrv_summaries) if h.get("lastNightAvg")), {})
 
-    # 4. Fetch last 7 days of VO2 Max
+    # 5. Fetch last 7 days of VO2 Max
     vo2_resp = safe_get(f"/metrics-service/metrics/maxmet/daily/{start_7d}/{end_date}", headers)
     vo2_list = unwrap_records(vo2_resp, ["maxMetDaily", "items"])
     latest_vo2 = next(
@@ -156,9 +194,9 @@ def main():
     }
 
     os.makedirs("data", exist_ok=True)
-    with open("data/garmin_data.json", "w", encoding="utf-8") as f:
+    with open(out_path, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
-    print(f"Synced {len(activities)} activities | RHR={rhr} | HRV={latest_hrv.get('lastNightAvg')} | VO2Max={latest_vo2}")
+    print(f"Synced {len(activities)} total archived activities | RHR={rhr} | HRV={latest_hrv.get('lastNightAvg')} | VO2Max={latest_vo2}")
 
 
 if __name__ == "__main__":
