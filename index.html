@@ -25,6 +25,14 @@
     .scrollbar-thin::-webkit-scrollbar { height: 6px; width: 6px; }
     .scrollbar-thin::-webkit-scrollbar-track { background: #0f172a; }
     .scrollbar-thin::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+    select.tag-select {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23cbd5e1'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.45rem center;
+      background-size: 0.85rem;
+      padding-right: 1.55rem;
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-sky-500/30 selection:text-sky-200">
@@ -52,7 +60,7 @@
           <span>🔄</span><span>重新整理雲端</span>
         </button>
         <button onclick="loadSampleData()" class="px-3 py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-xs font-medium text-sky-300 transition">
-          🏃 載入香港模擬數據
+          🏃 載入模擬數據
         </button>
         <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white transition shadow-sm">
           <span>📂 上載檔案</span>
@@ -68,14 +76,27 @@
     <div id="fallbackBanner" class="hidden rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="text-xs sm:text-sm text-amber-200 space-y-1">
         <p class="font-semibold">尚未偵測到雲端同步檔（data/garmin_data.json）</p>
-        <p class="text-amber-200/80">如果你剛設定好 GitHub Repo，請先到 GitHub 的 <b>Actions &rarr; Sync Garmin Data &rarr; Run workflow</b> 執行第一次同步；或者先撳右邊掣載入香港跑線模擬數據體驗功能。</p>
+        <p class="text-amber-200/80">請確認已執行 GitHub Actions <b>Sync Garmin Data</b>；或先載入模擬數據體驗「跑步與其他活動分流」及「雲端永久保存訓練類別」功能。</p>
       </div>
       <button onclick="loadSampleData()" class="shrink-0 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs transition">
         立即體驗模擬數據
       </button>
     </div>
 
-    <!-- Top 4 Physiological & Workload Cards -->
+    <!-- Morning Ready-to-Train Banner -->
+    <section id="readinessBanner" class="glass-card rounded-2xl p-4 sm:p-5 border-l-4 border-l-emerald-500 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2">
+          <span id="readinessBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300">🟢 今日訓練狀態：適合按計劃訓練</span>
+          <span id="strengthAlertBadge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/20 text-amber-300">🏋️ 48h 內有肌力訓練</span>
+        </div>
+        <p id="readinessDesc" class="text-xs sm:text-sm text-slate-300">指標已分流：純跑步計算跑力與跑量，交叉有氧與肌力訓練同步納入全身疲勞監察。</p>
+      </div>
+      <!-- Race Time Predictions -->
+      <div id="racePredictions" class="grid grid-cols-4 gap-2 shrink-0 text-center"></div>
+    </section>
+
+    <!-- Top 4 Physiological & Dual-Track Workload Cards -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       <div class="glass-card rounded-2xl p-4">
         <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
@@ -86,7 +107,7 @@
           <span id="cardRhr" class="text-2xl sm:text-3xl font-bold text-white">--</span>
           <span class="text-xs text-slate-400">bpm</span>
         </div>
-        <p id="cardRhrSub" class="text-[11px] text-slate-400 mt-1.5">用於計算儲備心率區間</p>
+        <p id="cardRhrSub" class="text-[11px] text-slate-400 mt-1.5">計算儲備心率區間</p>
       </div>
 
       <div class="glass-card rounded-2xl p-4">
@@ -103,27 +124,41 @@
 
       <div class="glass-card rounded-2xl p-4">
         <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
-          <span>估算 VO2 Max / VDOT</span>
-          <span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 text-[11px]">有氧潛力</span>
+          <span>純跑步 VO2 / VDOT</span>
+          <span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 text-[11px]">純跑指標</span>
         </div>
         <div class="flex items-baseline gap-1.5 mt-1">
           <span id="cardVo2" class="text-2xl sm:text-3xl font-bold text-white">--</span>
-          <span class="text-xs text-slate-400">ml/kg/min</span>
+          <span class="text-xs text-slate-400">VDOT</span>
         </div>
-        <p id="cardVo2Sub" class="text-[11px] text-slate-400 mt-1.5">決定課表目標配速區間</p>
+        <p id="cardVo2Sub" class="text-[11px] text-slate-400 mt-1.5">已排除單車／行山干擾</p>
       </div>
 
       <div class="glass-card rounded-2xl p-4">
         <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
-          <span>ACWR 急慢性負荷比</span>
+          <span>雙軌 ACWR 負荷比</span>
           <span id="cardAcwrBadge" class="px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 text-[11px]">計算中</span>
         </div>
-        <div class="flex items-baseline gap-1.5 mt-1">
+        <div class="flex items-baseline gap-2 mt-1">
           <span id="cardAcwr" class="text-2xl sm:text-3xl font-bold text-white">--</span>
-          <span class="text-xs text-slate-400">比例</span>
+          <span id="cardRunAcwr" class="text-xs font-medium text-sky-300">純跑 --</span>
         </div>
-        <p id="cardAcwrSub" class="text-[11px] text-slate-400 mt-1.5">甜蜜點：0.80 – 1.30</p>
+        <p id="cardAcwrSub" class="text-[11px] text-slate-400 mt-1.5">全身總負荷 vs 純跑步衝擊</p>
       </div>
+    </section>
+
+    <!-- Workout Category Breakdown (Pure Running vs Cross-Training vs Strength) -->
+    <section class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-white">📊 訓練類別分流統計（近 28 日）</h2>
+          <p class="text-xs text-slate-400">系統自動分辨「純跑步」與「其他活動」，你亦可喺下方紀錄表隨時更改每課類別並自動同步上 GitHub 永久保存。</p>
+        </div>
+        <div id="activityMixSummary" class="flex flex-wrap items-center gap-2 text-xs"></div>
+      </div>
+
+      <!-- Running Workout Type Benchmark Cards -->
+      <div id="workoutTypeCards" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
     </section>
 
     <!-- User Physiology & Target Race Controls -->
@@ -133,7 +168,7 @@
           <span>⚙️ 個人生理參數與目標賽事設定</span>
         </h2>
         <button onclick="autoEstimateVdot()" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 transition">
-          ✨ 從近期最佳表現自動估算 VDOT
+          ✨ 從純跑步最佳表現自動估算 VDOT
         </button>
       </div>
 
@@ -170,7 +205,7 @@
             class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" />
         </div>
         <div>
-          <label class="block text-[11px] text-slate-400 mb-1">每週訓練日數</label>
+          <label class="block text-[11px] text-slate-400 mb-1">每週跑步日數</label>
           <select id="inputDaysPerWeek" onchange="generateTrainingPlan()"
             class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none">
             <option value="3">每週 3 課</option>
@@ -188,12 +223,12 @@
     <!-- Charts Grid -->
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
       <div class="glass-card rounded-2xl p-4 sm:p-5 lg:col-span-2">
-        <div class="flex items-center justify-between mb-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
-            <h3 class="text-sm font-bold text-white">每週跑量 (km) 與訓練負荷 (TRIMP)</h3>
-            <p class="text-xs text-slate-400">監察漸進負荷原則，避免單週跑量急升超過 10–15%</p>
+            <h3 class="text-sm font-bold text-white">每週純跑量 (km) 與雙軌負荷 (TRIMP)</h3>
+            <p class="text-xs text-slate-400">長條僅計純跑步里數；折線對比「純跑步負荷」與「含交叉/重訓總負荷」</p>
           </div>
-          <span id="summaryTotalKm" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300">近 4 週：0 km</span>
+          <span id="summaryTotalKm" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300">近 4 週純跑：0 km</span>
         </div>
         <div class="h-64">
           <canvas id="weeklyChart"></canvas>
@@ -203,8 +238,8 @@
       <div class="glass-card rounded-2xl p-4 sm:p-5">
         <div class="flex items-center justify-between mb-3">
           <div>
-            <h3 class="text-sm font-bold text-white">心率區間分佈 (80/20 法則)</h3>
-            <p class="text-xs text-slate-400">儲備心率 HRR Zone 1 – Zone 5 佔比</p>
+            <h3 class="text-sm font-bold text-white">純跑步心率分佈 (80/20 法則)</h3>
+            <p class="text-xs text-slate-400">已排除重訓與其他運動的心率時間</p>
           </div>
           <span id="polarizationBadge" class="text-xs font-semibold px-2 py-1 rounded-lg bg-slate-800 text-slate-300">--</span>
         </div>
@@ -215,12 +250,12 @@
       </div>
     </section>
 
-    <!-- Aerobic Efficiency Trend -->
+    <!-- Aerobic Efficiency Trend (Pure Running Only, Grade Adjusted) -->
     <section class="glass-card rounded-2xl p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
-          <h3 class="text-sm font-bold text-white">有氧效率趨勢 (Aerobic Efficiency Factor, EF)</h3>
-          <p class="text-xs text-slate-400">EF = 速度 (m/min) &divide; 平均心率。曲線穩定上升代表相同心率下跑得更快，有氧底子正在增強。</p>
+          <h3 class="text-sm font-bold text-white">純跑步有氧效率趨勢 (GAP Efficiency Factor, EF)</h3>
+          <p class="text-xs text-slate-400">僅計算純跑步活動（含爬升等效距離修正），曲線上升代表相同心率下跑得更快。</p>
         </div>
         <span id="efTrendBadge" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300">分析中</span>
       </div>
@@ -237,7 +272,7 @@
             <span>📅 未來 7 日智能個人化課表</span>
             <span id="planPhaseBadge" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">基礎建構期</span>
           </h2>
-          <p id="planRationale" class="text-xs text-slate-400 mt-1">根據你現時的 ACWR 疲勞狀態、HRV 恢復指標及 VDOT 跑力自動編排。</p>
+          <p id="planRationale" class="text-xs text-slate-400 mt-1">綜合純跑步衝擊負荷、交叉訓練總疲勞及 HRV 恢復狀態編排。</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -256,9 +291,9 @@
       <!-- Optional Gemini AI Coach Refinement Box -->
       <div class="pt-4 border-t border-slate-800">
         <div class="flex flex-col sm:flex-row gap-2">
-          <input id="geminiKeyInput" type="password" placeholder="選填：貼上 Gemini API Key 可啟用 AI 教練對話微調（僅存於本機瀏覽器）"
+          <input id="geminiKeyInput" type="password" placeholder="選填：貼上 Gemini API Key 啟用 AI 教練對話微調（僅存本機）"
             class="sm:w-80 rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none" />
-          <input id="aiPromptInput" type="text" placeholder="例如：星期三要加班想改為 30 分鐘恢復跑 / 想加入寶雲道斜坡訓練..."
+          <input id="aiPromptInput" type="text" placeholder="例如：尋日做完腿部重訓今日腳痠，想將 Tempo 改為 Easy Run..."
             class="flex-1 rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none" />
           <button onclick="askGeminiCoach()" id="aiCoachBtn"
             class="px-4 py-2 rounded-lg bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-xs font-semibold text-white transition shrink-0">
@@ -269,24 +304,85 @@
       </div>
     </section>
 
-    <!-- Recent Activities Table -->
-    <section class="glass-card rounded-2xl p-4 sm:p-5">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h3 class="text-sm sm:text-base font-bold text-white">🏃 近期訓練紀錄明細</h3>
-        <span id="activityCountLabel" class="text-xs text-slate-400">共 0 筆紀錄</span>
+    <!-- Recent Activities Table with Per-Workout Category Selector & GitHub Cloud Sync -->
+    <section class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+            <span>🏃 訓練紀錄明細（可逐課自選訓練類別）</span>
+            <span id="tagCloudStatusBadge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+              💾 本機記憶模式
+            </span>
+          </h3>
+          <p class="text-xs text-slate-400 mt-0.5">每課隔離可直接揀選 <b>Easy Run、Recovery、Tempo Run、Interval、LSD</b> 或 <b>交叉有氧 / 肌力訓練</b>；設定好 GitHub Token 後會自動上傳至 <code>data/custom_tags.json</code> 永久跨裝置保存。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="toggleGitHubSyncPanel()" class="text-xs px-3 py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-sky-300 font-medium transition">
+            ☁️ 雲端永久保存設定
+          </button>
+          <button onclick="resetCustomTags()" class="text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+            ↺ 重設自訂標籤
+          </button>
+          <span id="activityCountLabel" class="text-xs text-slate-400">共 0 筆紀錄</span>
+        </div>
       </div>
+
+      <!-- Collapsible GitHub Cloud Persistence Config Drawer -->
+      <div id="githubSyncPanel" class="hidden rounded-xl bg-slate-900/95 border border-sky-500/30 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h4 class="text-xs sm:text-sm font-bold text-white">☁️ 連接 GitHub Repo 永久保存訓練類別（跨手機／電腦同步）</h4>
+          <span class="text-[11px] text-slate-400">Token 僅儲存在你目前瀏覽器，不會公開</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">GitHub 用戶名 (Owner)</label>
+            <input id="ghOwnerInput" type="text" placeholder="例如：your-username"
+              class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Repo 名稱</label>
+            <input id="ghRepoInput" type="text" value="running" placeholder="running"
+              class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] text-slate-400 mb-1">GitHub Fine-grained Token（僅需 running repo 的 Contents: Read &amp; write 權限）</label>
+            <div class="flex gap-2">
+              <input id="ghTokenInput" type="password" placeholder="貼上 github_pat_... 金鑰"
+                class="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none" />
+              <button onclick="saveGitHubConfigAndSync()" class="shrink-0 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition">
+                儲存並立即上傳
+              </button>
+            </div>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-400 leading-relaxed">
+          申請方法：打開 GitHub <b>Settings &rarr; Developer settings &rarr; Personal access tokens &rarr; Fine-grained tokens &rarr; Generate new token</b>，Repository access 揀 <b>Only select repositories (running)</b>，Permissions 展開 Repository permissions 將 <b>Contents</b> 設為 <b>Read and write</b> 即可。
+        </p>
+      </div>
+
+      <!-- Filter Pills -->
+      <div id="filterPills" class="flex flex-wrap items-center gap-1.5 text-xs">
+        <button onclick="setTableFilter('ALL')" data-filter="ALL" class="filter-btn px-3 py-1 rounded-full bg-sky-600 text-white font-medium transition">全部活動</button>
+        <button onclick="setTableFilter('RUNNING')" data-filter="RUNNING" class="filter-btn px-3 py-1 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 transition">🏃 全部純跑步</button>
+        <button onclick="setTableFilter('easy_rec')" data-filter="easy_rec" class="filter-btn px-3 py-1 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Easy / Recovery</button>
+        <button onclick="setTableFilter('quality')" data-filter="quality" class="filter-btn px-3 py-1 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Tempo / Interval</button>
+        <button onclick="setTableFilter('lsd')" data-filter="lsd" class="filter-btn px-3 py-1 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 transition">LSD 長課</button>
+        <button onclick="setTableFilter('OTHER')" data-filter="OTHER" class="filter-btn px-3 py-1 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 transition">🚴 交叉有氧 / 🏋️ 肌力</button>
+      </div>
+
       <div class="overflow-x-auto scrollbar-thin">
         <table class="w-full text-left border-collapse text-xs sm:text-sm">
           <thead>
             <tr class="border-b border-slate-800 text-slate-400 text-xs">
               <th class="py-2.5 px-3">日期</th>
               <th class="py-2.5 px-3">活動名稱</th>
+              <th class="py-2.5 px-3">訓練類別 (可手動更改)</th>
               <th class="py-2.5 px-3 text-right">距離</th>
               <th class="py-2.5 px-3 text-right">時間</th>
-              <th class="py-2.5 px-3 text-right">平均配速</th>
+              <th class="py-2.5 px-3 text-right">配速 / 強度</th>
               <th class="py-2.5 px-3 text-right">平均心率</th>
-              <th class="py-2.5 px-3 text-right">TRIMP 負荷</th>
-              <th class="py-2.5 px-3 text-right">有氧效率 EF</th>
+              <th class="py-2.5 px-3 text-right">TRIMP</th>
+              <th class="py-2.5 px-3 text-right">純跑 EF</th>
             </tr>
           </thead>
           <tbody id="activitiesTableBody" class="divide-y divide-slate-800/70"></tbody>
@@ -297,20 +393,51 @@
   </main>
 
   <script>
-    // Global State
+    // Workout Category Definitions (Separating Running Workouts vs Other Activities)
+    const WORKOUT_CATEGORIES = {
+      easy:        { label: 'Easy Run 輕鬆跑',       short: 'Easy Run',     group: 'running',  badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' },
+      recovery:    { label: 'Recovery Run 恢復跑',   short: 'Recovery',     group: 'running',  badgeClass: 'bg-teal-500/20 text-teal-300 border-teal-500/40' },
+      tempo:       { label: 'Tempo Run 節奏跑',      short: 'Tempo Run',    group: 'running',  badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
+      interval:    { label: 'Interval 間歇/速度課',  short: 'Interval',     group: 'running',  badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40' },
+      lsd:         { label: 'LSD 長距離慢跑',        short: 'LSD 長課',     group: 'running',  badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-500/40' },
+      progression: { label: 'MP / Progression 漸速', short: 'MP / 漸速',    group: 'running',  badgeClass: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40' },
+      trail:       { label: 'Trail / Hill 越野斜坡', short: 'Trail / 斜坡', group: 'running',  badgeClass: 'bg-lime-500/20 text-lime-300 border-lime-500/40' },
+      race:        { label: 'Race 比賽日',           short: 'Race 比賽',    group: 'running',  badgeClass: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40' },
+      cross:       { label: '交叉有氧 (單車/游水/行山)', short: '交叉有氧',  group: 'cross',    badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' },
+      strength:    { label: '肌力 / 重訓 / 核心',    short: '肌力訓練',     group: 'strength', badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-500/40' },
+      mobility:    { label: '瑜伽 / 伸展恢復',       short: '伸展恢復',     group: 'strength', badgeClass: 'bg-slate-500/20 text-slate-300 border-slate-500/40' }
+    };
+
+    const TAG_STORAGE_KEY = 'garmin_custom_workout_tags_v1';
+    const GH_CFG_STORAGE_KEY = 'garmin_gh_sync_cfg_v1';
+
     let state = {
       activities: [],
+      customTags: {},
+      ghConfig: { owner: '', repo: 'running', token: '' },
+      lastTagsSha: null,
+      tableFilter: 'ALL',
       health: { rhr: null, hrv: null, hrv_status: null, vo2max: null },
       syncedAt: null,
-      metrics: { acwr: null, acuteLoad: 0, chronicLoad: 0, zones: [0,0,0,0,0], paces: {} },
+      metrics: {
+        acwrTotal: null,
+        acwrRun: null,
+        acuteTotal: 0,
+        chronicTotal: 0,
+        acuteRun: 0,
+        chronicRun: 0,
+        zones: [0, 0, 0, 0, 0],
+        paces: {},
+        recentStrength48h: false
+      },
       currentPlan: []
     };
 
     let weeklyChartInstance = null;
     let zoneChartInstance = null;
     let efChartInstance = null;
+    let cloudSyncTimer = null;
 
-    // Initialize default race date (+10 weeks) & restore saved Gemini Key
     window.addEventListener('DOMContentLoaded', () => {
       const future = new Date();
       future.setDate(future.getDate() + 70);
@@ -319,15 +446,289 @@
       const savedKey = localStorage.getItem('gemini_api_key');
       if (savedKey) document.getElementById('geminiKeyInput').value = savedKey;
 
+      try {
+        state.customTags = JSON.parse(localStorage.getItem(TAG_STORAGE_KEY) || '{}');
+      } catch (_) {
+        state.customTags = {};
+      }
+
+      initGitHubConfig();
       loadCloudData(false);
     });
 
-    // 1. Load Cloud JSON from GitHub Pages (./data/garmin_data.json)
+    function initGitHubConfig() {
+      let saved = {};
+      try {
+        saved = JSON.parse(localStorage.getItem(GH_CFG_STORAGE_KEY) || '{}');
+      } catch (_) {}
+
+      // Auto-detect GitHub Pages owner & repo from URL if hosted on *.github.io/<repo>/
+      let autoOwner = '';
+      let autoRepo = 'running';
+      if (window.location.hostname.endsWith('.github.io')) {
+        autoOwner = window.location.hostname.split('.')[0];
+        const pathParts = window.location.pathname.split('/').filter(Boolean);
+        if (pathParts.length > 0) autoRepo = pathParts[0];
+      }
+
+      state.ghConfig = {
+        owner: saved.owner || autoOwner,
+        repo: saved.repo || autoRepo,
+        token: saved.token || ''
+      };
+
+      document.getElementById('ghOwnerInput').value = state.ghConfig.owner;
+      document.getElementById('ghRepoInput').value = state.ghConfig.repo;
+      document.getElementById('ghTokenInput').value = state.ghConfig.token;
+      updateTagCloudBadge();
+    }
+
+    function toggleGitHubSyncPanel() {
+      document.getElementById('githubSyncPanel').classList.toggle('hidden');
+    }
+
+    function updateTagCloudBadge(customText, tone) {
+      const badge = document.getElementById('tagCloudStatusBadge');
+      if (customText) {
+        badge.textContent = customText;
+        badge.className = tone === 'ok'
+          ? 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+          : (tone === 'warn'
+              ? 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40'
+              : 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40');
+        return;
+      }
+      if (state.ghConfig.token && state.ghConfig.owner && state.ghConfig.repo) {
+        badge.textContent = `☁️ 已連接 GitHub (${state.ghConfig.owner}/${state.ghConfig.repo})`;
+        badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      } else {
+        badge.textContent = '💾 本機記憶模式（點右邊設定雲端永久保存）';
+        badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+      }
+    }
+
+    async function saveGitHubConfigAndSync() {
+      const owner = document.getElementById('ghOwnerInput').value.trim();
+      const repo = document.getElementById('ghRepoInput').value.trim() || 'running';
+      const token = document.getElementById('ghTokenInput').value.trim();
+
+      if (!owner || !repo || !token) {
+        alert('請填妥 GitHub 用戶名、Repo 名稱同 Fine-grained Token。');
+        return;
+      }
+      state.ghConfig = { owner, repo, token };
+      localStorage.setItem(GH_CFG_STORAGE_KEY, JSON.stringify(state.ghConfig));
+      await pushCustomTagsToGitHub();
+    }
+
+    function utf8ToBase64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = '';
+      bytes.forEach(b => bin += String.fromCharCode(b));
+      return btoa(bin);
+    }
+
+    function base64ToUtf8(b64) {
+      const bin = atob(b64.replace(/\s/g, ''));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    }
+
+    // Fetch existing data/custom_tags.json from GitHub Pages (public) or GitHub API (authenticated)
+    async function fetchCloudCustomTags() {
+      // 1. Try public relative path first (works on any device even without token)
+      try {
+        const res = await fetch('./data/custom_tags.json?t=' + Date.now(), { cache: 'no-store' });
+        if (res.ok) {
+          const cloudTags = await res.json();
+          if (cloudTags && typeof cloudTags === 'object') {
+            state.customTags = { ...cloudTags, ...state.customTags };
+            localStorage.setItem(TAG_STORAGE_KEY, JSON.stringify(state.customTags));
+          }
+        }
+      } catch (_) {}
+
+      // 2. If token is available, also fetch via GitHub API to get latest content & SHA
+      const { owner, repo, token } = state.ghConfig;
+      if (owner && repo && token) {
+        try {
+          const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/data/custom_tags.json?t=${Date.now()}`;
+          const res = await fetch(apiUrl, {
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Accept': 'application/vnd.github+json'
+            },
+            cache: 'no-store'
+          });
+          if (res.ok) {
+            const meta = await res.json();
+            state.lastTagsSha = meta.sha || null;
+            if (meta.content) {
+              const decoded = JSON.parse(base64ToUtf8(meta.content));
+              if (decoded && typeof decoded === 'object') {
+                state.customTags = { ...decoded, ...state.customTags };
+                localStorage.setItem(TAG_STORAGE_KEY, JSON.stringify(state.customTags));
+              }
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
+    async function pushCustomTagsToGitHub(retryOnConflict = true) {
+      const { owner, repo, token } = state.ghConfig;
+      if (!owner || !repo || !token) {
+        updateTagCloudBadge();
+        return;
+      }
+
+      updateTagCloudBadge('⏳ 正在上傳標籤至 GitHub...', 'busy');
+      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/data/custom_tags.json`;
+
+      try {
+        // Ensure we have latest SHA if not cached
+        if (!state.lastTagsSha) {
+          const getRes = await fetch(`${apiUrl}?t=${Date.now()}`, {
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Accept': 'application/vnd.github+json'
+            },
+            cache: 'no-store'
+          });
+          if (getRes.ok) {
+            const meta = await getRes.json();
+            state.lastTagsSha = meta.sha || null;
+          }
+        }
+
+        const bodyPayload = {
+          message: `chore: update workout tags (${new Date().toISOString().slice(0, 16)}Z)`,
+          content: utf8ToBase64(JSON.stringify(state.customTags, null, 2))
+        };
+        if (state.lastTagsSha) {
+          bodyPayload.sha = state.lastTagsSha;
+        }
+
+        const putRes = await fetch(apiUrl, {
+          method: 'PUT',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/vnd.github+json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(bodyPayload)
+        });
+
+        if (putRes.status === 409 && retryOnConflict) {
+          state.lastTagsSha = null;
+          return await pushCustomTagsToGitHub(false);
+        }
+
+        const putJson = await putRes.json();
+        if (!putRes.ok) {
+          throw new Error(putJson.message || `HTTP ${putRes.status}`);
+        }
+
+        state.lastTagsSha = putJson?.content?.sha || null;
+        updateTagCloudBadge('☁️ 已永久儲存至 GitHub', 'ok');
+      } catch (err) {
+        updateTagCloudBadge(`⚠️ 上傳失敗：${err.message}`, 'warn');
+      }
+    }
+
+    function scheduleCloudTagPush() {
+      if (!state.ghConfig.token) return;
+      clearTimeout(cloudSyncTimer);
+      updateTagCloudBadge('⏳ 準備同步至雲端...', 'busy');
+      cloudSyncTimer = setTimeout(() => {
+        pushCustomTagsToGitHub();
+      }, 650);
+    }
+
+    // Generate a stable key for each activity so user tags survive daily JSON refreshes
+    function getActivityKey(act) {
+      if (act.id) return 'id_' + String(act.id);
+      return `sig_${act.date}_${Math.round(act.distance_km * 100)}_${Math.round(act.duration_sec)}`;
+    }
+
+    // Auto-infer category from Garmin activityType + title + distance/HR
+    function inferWorkoutCategory(act) {
+      const rawType = String(act.raw_type || act.type || '').toLowerCase();
+      const title = String(act.name || '').toLowerCase();
+
+      if (rawType.includes('strength') || rawType.includes('weight') || title.includes('重訓') || title.includes('肌力') || title.includes('strength')) {
+        return 'strength';
+      }
+      if (rawType.includes('yoga') || rawType.includes('pilates') || rawType.includes('breath') || rawType.includes('flex') || title.includes('瑜伽') || title.includes('伸展')) {
+        return 'mobility';
+      }
+      if (
+        rawType.includes('cycl') || rawType.includes('bik') || rawType.includes('swim') ||
+        rawType.includes('hik') || rawType.includes('walk') || rawType.includes('row') ||
+        rawType.includes('elliptical') || rawType.includes('cardio') ||
+        title.includes('單車') || title.includes('游水') || title.includes('游泳') || title.includes('行山')
+      ) {
+        return 'cross';
+      }
+
+      if (title.includes('race') || title.includes('比賽') || title.includes('馬拉松賽') || title.includes('渣馬')) return 'race';
+      if (rawType.includes('trail') || title.includes('trail') || title.includes('越野') || title.includes('斜坡') || title.includes('山')) return 'trail';
+      if (title.includes('lsd') || title.includes('長課') || title.includes('long run')) return 'lsd';
+      if (title.includes('interval') || title.includes('間歇') || title.includes('亞索') || title.includes('800m') || title.includes('400m') || title.includes('1000m') || title.includes('衝刺')) return 'interval';
+      if (title.includes('tempo') || title.includes('節奏') || title.includes('閾值') || title.includes('threshold')) return 'tempo';
+      if (title.includes('progression') || title.includes('漸速') || title.includes('馬拉松配速') || title.includes('mp')) return 'progression';
+      if (title.includes('recovery') || title.includes('恢復') || title.includes('排酸')) return 'recovery';
+      if (title.includes('easy') || title.includes('輕鬆') || title.includes('有氧')) return 'easy';
+
+      if (act.distance_km >= 15) return 'lsd';
+      return 'easy';
+    }
+
+    function onChangeWorkoutCategory(actKey, newCategory) {
+      state.customTags[actKey] = newCategory;
+      localStorage.setItem(TAG_STORAGE_KEY, JSON.stringify(state.customTags));
+      state.activities.forEach(a => {
+        if (a.key === actKey) {
+          a.category = newCategory;
+          a.isCustomTag = true;
+        }
+      });
+      recalculateAll();
+      scheduleCloudTagPush();
+    }
+
+    function resetCustomTags() {
+      if (!confirm('確定要清除所有手動更改嘅訓練類別，恢復為系統自動辨識？')) return;
+      state.customTags = {};
+      localStorage.removeItem(TAG_STORAGE_KEY);
+      state.activities.forEach(a => {
+        a.category = inferWorkoutCategory(a);
+        a.isCustomTag = false;
+      });
+      recalculateAll();
+      scheduleCloudTagPush();
+    }
+
+    function setTableFilter(filterKey) {
+      state.tableFilter = filterKey;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        const active = btn.dataset.filter === filterKey;
+        btn.className = active
+          ? 'filter-btn px-3 py-1 rounded-full bg-sky-600 text-white font-medium transition'
+          : 'filter-btn px-3 py-1 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+      });
+      renderActivitiesTable();
+    }
+
+    // 1. Load Cloud JSON from GitHub Pages (./data/garmin_data.json & ./data/custom_tags.json)
     async function loadCloudData(manualClick) {
       const dot = document.getElementById('syncDot');
       const statusText = document.getElementById('syncStatusText');
       dot.className = 'inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse';
-      statusText.textContent = '正在讀取雲端 Garmin 數據...';
+      statusText.textContent = '正在讀取雲端 Garmin 數據與訓練標籤...';
+
+      await fetchCloudCustomTags();
 
       try {
         const res = await fetch('./data/garmin_data.json?t=' + Date.now(), { cache: 'no-store' });
@@ -363,7 +764,7 @@
       if (vo2) document.getElementById('inputVdot').value = Number(vo2).toFixed(1);
 
       const rawList = Array.isArray(data) ? data : (data.activities || []);
-      state.activities = rawList.map(normalizeActivity).filter(a => a && a.distance_km > 0.1);
+      state.activities = rawList.map(normalizeActivity).filter(a => a && a.duration_sec > 60);
       state.activities.sort((a, b) => b.date.localeCompare(a.date));
 
       recalculateAll();
@@ -379,55 +780,73 @@
       const avgHr = Number(raw.avg_hr ?? raw.averageHR ?? 0) || null;
       const maxHr = Number(raw.max_hr ?? raw.maxHR ?? 0) || null;
       const dateStr = (raw.date || raw.startTimeLocal || new Date().toISOString()).slice(0, 10);
-      const paceSec = distKm > 0 && durSec > 0 ? Math.round(durSec / distKm) : 0;
+      const paceSec = distKm > 0.1 && durSec > 0 ? Math.round(durSec / distKm) : 0;
 
-      return {
+      const base = {
+        id: raw.id || raw.activityId || null,
         date: dateStr,
-        name: raw.name || raw.activityName || '跑步訓練',
-        type: raw.type || 'running',
+        name: raw.name || raw.activityName || '訓練活動',
+        raw_type: raw.type || 'running',
         distance_km: Number(distKm.toFixed(2)),
         duration_sec: Math.round(durSec),
         avg_hr: avgHr,
         max_hr: maxHr,
         pace_sec_km: paceSec,
         cadence: raw.cadence || null,
-        elevation_gain: raw.elevation_gain || 0
+        elevation_gain: Number(raw.elevation_gain || 0)
       };
+
+      base.key = getActivityKey(base);
+      if (state.customTags[base.key] && WORKOUT_CATEGORIES[state.customTags[base.key]]) {
+        base.category = state.customTags[base.key];
+        base.isCustomTag = true;
+      } else {
+        base.category = inferWorkoutCategory(base);
+        base.isCustomTag = false;
+      }
+      return base;
     }
 
-    // 2. Sample Hong Kong Running Data
+    // 2. Sample Hong Kong Mixed Training Data
     function loadSampleData() {
       const today = new Date();
-      const routes = [
-        { name: '城門河輕鬆有氧跑', dist: 8.2, pace: 345, hr: 142 },
-        { name: '西九海濱節奏跑 Tempo', dist: 10.5, pace: 292, hr: 168 },
-        { name: '寶雲道斜坡耐力跑', dist: 12.0, pace: 335, hr: 156 },
-        { name: '吐露港週末長課 LSD', dist: 18.5, pace: 340, hr: 149 },
-        { name: '運動場 800m x 6 間歇跑', dist: 9.4, pace: 280, hr: 174 },
-        { name: '大潭水塘慢跑恢復', dist: 6.5, pace: 365, hr: 136 }
+      const samples = [
+        { daysAgo: 1, name: '健身室下肢肌力與核心訓練', type: 'strength_training', dist: 0, dur: 2700, hr: 118, elev: 0 },
+        { daysAgo: 2, name: '城門河輕鬆有氧跑', type: 'running', dist: 8.2, pace: 345, hr: 141, elev: 15 },
+        { daysAgo: 4, name: '西九海濱節奏跑 Tempo', type: 'running', dist: 10.5, pace: 290, hr: 168, elev: 10 },
+        { daysAgo: 6, name: '吐露港週末長課 LSD', type: 'running', dist: 19.0, pace: 342, hr: 148, elev: 45 },
+        { daysAgo: 7, name: '室內單車交叉恢復 45 分鐘', type: 'indoor_cycling', dist: 21.5, dur: 2700, hr: 126, elev: 0 },
+        { daysAgo: 9, name: '寶雲道斜坡耐力跑', type: 'trail_running', dist: 11.5, pace: 340, hr: 156, elev: 210 },
+        { daysAgo: 11, name: '運動場 800m x 6 間歇跑', type: 'running', dist: 9.2, pace: 278, hr: 174, elev: 5 },
+        { daysAgo: 13, name: '大潭水塘慢跑恢復', type: 'running', dist: 6.5, pace: 365, hr: 135, elev: 60 },
+        { daysAgo: 15, name: '上肢與核心穩定訓練', type: 'strength_training', dist: 0, dur: 2400, hr: 112, elev: 0 },
+        { daysAgo: 16, name: '城門河輕鬆跑', type: 'running', dist: 8.5, pace: 348, hr: 142, elev: 15 },
+        { daysAgo: 18, name: '青衣海濱節奏跑', type: 'running', dist: 10.0, pace: 294, hr: 167, elev: 20 },
+        { daysAgo: 20, name: '吐露港半馬長課 LSD', type: 'running', dist: 20.2, pace: 344, hr: 149, elev: 50 },
+        { daysAgo: 23, name: '城門河有氧基礎跑', type: 'running', dist: 8.0, pace: 350, hr: 143, elev: 15 },
+        { daysAgo: 26, name: '大帽山郊遊徑行山交叉訓練', type: 'hiking', dist: 9.5, dur: 6600, hr: 128, elev: 480 }
       ];
-      const offsets = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 30, 33, 36, 40];
-      const acts = offsets.map((daysAgo, i) => {
+
+      const acts = samples.map((s, idx) => {
         const d = new Date(today);
-        d.setDate(today.getDate() - daysAgo);
-        const r = routes[i % routes.length];
-        const dist = Number((r.dist + ((i % 3) - 1) * 0.4).toFixed(2));
-        const pace = r.pace + ((i % 4) - 2) * 3;
+        d.setDate(today.getDate() - s.daysAgo);
+        const dur = s.dur || Math.round(s.dist * s.pace);
         return {
+          id: 'sample_' + idx,
           date: d.toISOString().slice(0, 10),
-          name: r.name,
-          type: 'running',
-          distance_km: dist,
-          duration_sec: Math.round(dist * pace),
-          avg_hr: r.hr + ((i % 3) - 1) * 2,
-          max_hr: r.hr + 15,
-          pace_sec_km: pace
+          name: s.name,
+          type: s.type,
+          distance_km: s.dist,
+          duration_sec: dur,
+          avg_hr: s.hr,
+          max_hr: s.hr + 16,
+          elevation_gain: s.elev
         };
       });
 
       document.getElementById('fallbackBanner').classList.add('hidden');
       document.getElementById('syncDot').className = 'inline-block w-2 h-2 rounded-full bg-sky-400';
-      document.getElementById('syncStatusText').textContent = '已載入香港跑線模擬數據（4 週 18 次訓練）';
+      document.getElementById('syncStatusText').textContent = '已載入模擬數據（含純跑步、交叉有氧及肌力訓練）';
 
       applyGarminPayload({
         synced_at: '模擬數據模式',
@@ -436,7 +855,7 @@
       });
     }
 
-    // 3. Local File Upload (.JSON, .CSV, .GPX, .TCX, .FIT)
+    // 3. Local File Upload (.JSON, .CSV, .GPX, .TCX)
     async function handleFileUpload(event) {
       const files = Array.from(event.target.files || []);
       if (!files.length) return;
@@ -464,23 +883,19 @@
           const text = await file.text();
           const act = parseTCX(text, file.name);
           if (act) imported.push(act);
-        } else if (ext === 'fit') {
-          const buf = await file.arrayBuffer();
-          const act = parseFITBasic(buf, file.name);
-          if (act) imported.push(act);
         }
       }
 
       if (imported.length) {
         state.activities = [...imported, ...state.activities]
-          .filter(a => a && a.distance_km > 0.1)
+          .filter(a => a && a.duration_sec > 60)
           .sort((a, b) => b.date.localeCompare(a.date));
         document.getElementById('fallbackBanner').classList.add('hidden');
         document.getElementById('syncDot').className = 'inline-block w-2 h-2 rounded-full bg-indigo-400';
         document.getElementById('syncStatusText').textContent = `已手動匯入 ${imported.length} 筆本機訓練紀錄`;
         recalculateAll();
       } else {
-        alert('未能從檔案解析出有效跑步距離，請確認檔案格式為 Garmin 匯出的 CSV / GPX / TCX / JSON。');
+        alert('未能從檔案解析出有效訓練紀錄，請確認檔案格式為 Garmin 匯出的 CSV / GPX / TCX / JSON。');
       }
       event.target.value = '';
     }
@@ -502,12 +917,12 @@
       const headers = splitCSV(lines[0]).map(h => h.replace(/^\uFEFF/, '').toLowerCase());
       const findIdx = keys => headers.findIndex(h => keys.some(k => h.includes(k)));
 
+      const idxType = findIdx(['活動類型', 'activity type', 'type']);
       const idxDate = findIdx(['日期', 'date']);
       const idxTitle = findIdx(['標題', 'title', '活動名稱', 'name']);
       const idxDist = findIdx(['距離', 'distance']);
       const idxTime = findIdx(['時間', 'time', 'duration']);
       const idxHr = findIdx(['平均心率', 'avg hr', 'average hr']);
-      const idxMaxHr = findIdx(['最高心率', '最大心率', 'max hr']);
 
       const out = [];
       for (let i = 1; i < lines.length; i++) {
@@ -516,14 +931,14 @@
         const dist = parseFloat((cols[idxDist] || '0').replace(/,/g, '')) || 0;
         const durSec = parseDurationStr(cols[idxTime] || '0');
         const dateRaw = (cols[idxDate] || '').slice(0, 10);
-        if (dist > 0.1) {
+        if (durSec > 60) {
           out.push(normalizeActivity({
+            type: idxType >= 0 ? cols[idxType] : 'running',
             date: /^\d{4}-\d{2}-\d{2}/.test(dateRaw) ? dateRaw : new Date().toISOString().slice(0, 10),
             name: cols[idxTitle] || 'Garmin CSV 訓練',
             distance_km: dist > 200 ? dist / 1000 : dist,
             duration_sec: durSec,
-            avg_hr: parseFloat(cols[idxHr]) || null,
-            max_hr: parseFloat(cols[idxMaxHr]) || null
+            avg_hr: parseFloat(cols[idxHr]) || null
           }));
         }
       }
@@ -591,66 +1006,86 @@
       });
     }
 
-    function parseFITBasic(buffer, fileName) {
-      // Lightweight FIT session summary scanner
-      const bytes = new Uint8Array(buffer);
-      if (bytes.length < 14 || String.fromCharCode(...bytes.slice(8, 12)) !== '.FIT') return null;
-      // If binary FIT parsing is complex due to developer fields, prompt user if needed
-      alert('提示：原生二進位 .FIT 檔建議經由 GitHub Actions 自動同步 JSON，或喺 Garmin Connect 網頁匯出 .CSV / .GPX 上載會更完整準確。');
-      return null;
-    }
-
-    // 4. Sports Science Calculations (Banister TRIMP, ACWR, HRR Zones, VDOT)
+    // 4. Dual-Track Sports Science Calculations
     function recalculateAll() {
       const maxHr = Number(document.getElementById('inputMaxHr').value) || 190;
       const rhr = Number(document.getElementById('inputRhr').value) || 52;
       const vdot = Number(document.getElementById('inputVdot').value) || 44;
 
-      // Compute TRIMP & EF for each activity
       const zonesDur = [0, 0, 0, 0, 0];
+
       state.activities.forEach(act => {
+        const catMeta = WORKOUT_CATEGORIES[act.category] || WORKOUT_CATEGORIES.easy;
+        act.group = catMeta.group;
+
         const durMin = act.duration_sec / 60;
-        let hrr = 0.68;
+        let hrr = act.group === 'strength' ? 0.48 : 0.66;
         if (act.avg_hr && maxHr > rhr) {
           hrr = Math.max(0.2, Math.min(1.05, (act.avg_hr - rhr) / (maxHr - rhr)));
-        } else if (act.pace_sec_km > 0) {
+        } else if (act.group === 'running' && act.pace_sec_km > 0) {
           hrr = Math.max(0.45, Math.min(0.95, 1.35 - (act.pace_sec_km / 480)));
         }
+
         act.trimp = Math.round(durMin * hrr * 0.64 * Math.exp(1.92 * hrr));
-        const speedMPerMin = act.duration_sec > 0 ? (act.distance_km * 1000) / durMin : 0;
-        act.ef = (act.avg_hr && speedMPerMin > 0) ? Number((speedMPerMin / act.avg_hr).toFixed(2)) : null;
 
-        // Zone bucket
-        if (hrr < 0.60) zonesDur[0] += durMin;
-        else if (hrr < 0.70) zonesDur[1] += durMin;
-        else if (hrr < 0.80) zonesDur[2] += durMin;
-        else if (hrr < 0.90) zonesDur[3] += durMin;
-        else zonesDur[4] += durMin;
-      });
+        if (act.group === 'running' && act.distance_km > 0.1) {
+          const gapKm = act.distance_km + (act.elevation_gain / 100) * 0.8;
+          const gapSpeedMPerMin = durMin > 0 ? (gapKm * 1000) / durMin : 0;
+          act.ef = (act.avg_hr && gapSpeedMPerMin > 0) ? Number((gapSpeedMPerMin / act.avg_hr).toFixed(2)) : null;
 
-      // ACWR (7-day acute vs 28-day chronic weekly average)
-      const refDate = state.activities.length ? new Date(state.activities[0].date) : new Date();
-      let acute7 = 0, chronic28 = 0, km28 = 0;
-      state.activities.forEach(act => {
-        const diffDays = (refDate - new Date(act.date)) / (1000 * 3600 * 24);
-        if (diffDays >= 0 && diffDays < 7) acute7 += act.trimp;
-        if (diffDays >= 0 && diffDays < 28) {
-          chronic28 += act.trimp;
-          km28 += act.distance_km;
+          if (hrr < 0.60) zonesDur[0] += durMin;
+          else if (hrr < 0.70) zonesDur[1] += durMin;
+          else if (hrr < 0.80) zonesDur[2] += durMin;
+          else if (hrr < 0.90) zonesDur[3] += durMin;
+          else zonesDur[4] += durMin;
+        } else {
+          act.ef = null;
         }
       });
-      const chronicAvg = chronic28 / 4;
-      const acwr = chronicAvg > 0 ? Number((acute7 / chronicAvg).toFixed(2)) : null;
+
+      const refDate = state.activities.length ? new Date(state.activities[0].date) : new Date();
+      let acuteTotal = 0, chronicTotal28 = 0;
+      let acuteRun = 0, chronicRun28 = 0, runKm28 = 0;
+      let recentStrength48h = false;
+
+      state.activities.forEach(act => {
+        const diffDays = (refDate - new Date(act.date)) / (1000 * 3600 * 24);
+        if (diffDays >= 0 && diffDays <= 2 && act.group === 'strength') {
+          recentStrength48h = true;
+        }
+        if (diffDays >= 0 && diffDays < 7) {
+          acuteTotal += act.trimp;
+          if (act.group === 'running') acuteRun += act.trimp;
+        }
+        if (diffDays >= 0 && diffDays < 28) {
+          chronicTotal28 += act.trimp;
+          if (act.group === 'running') {
+            chronicRun28 += act.trimp;
+            runKm28 += act.distance_km;
+          }
+        }
+      });
+
+      const chronicTotalAvg = chronicTotal28 / 4;
+      const chronicRunAvg = chronicRun28 / 4;
+      const acwrTotal = chronicTotalAvg > 0 ? Number((acuteTotal / chronicTotalAvg).toFixed(2)) : null;
+      const acwrRun = chronicRunAvg > 0 ? Number((acuteRun / chronicRunAvg).toFixed(2)) : null;
 
       state.metrics = {
-        acwr,
-        acuteLoad: acute7,
-        chronicLoad: Math.round(chronicAvg),
+        acwrTotal,
+        acwrRun,
+        acuteTotal,
+        chronicTotal: Math.round(chronicTotalAvg),
+        acuteRun,
+        chronicRun: Math.round(chronicRunAvg),
         zones: zonesDur,
-        paces: calcVdotPaces(vdot)
+        paces: calcVdotPaces(vdot),
+        recentStrength48h
       };
 
-      updateTopCards(rhr, vdot, acwr, km28);
+      updateTopCards(rhr, vdot, acwrTotal, acwrRun, runKm28);
+      renderReadinessAndPredictions(vdot, acwrTotal, acwrRun, recentStrength48h);
+      renderWorkoutCategoryBreakdown();
       renderPaceZonesBar();
       renderCharts(zonesDur);
       renderActivitiesTable();
@@ -658,10 +1093,8 @@
     }
 
     function calcVdotPaces(vdot) {
-      // Jack Daniels velocity-VO2 formula approximation (m/min -> sec/km)
       const velAtPct = pct => {
         const vo2 = vdot * pct;
-        // Solve 0.000104 v^2 + 0.182258 v - (4.60 + vo2) = 0
         const a = 0.000104, b = 0.182258, c = -(4.60 + vo2);
         const v = (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
         return Math.round(1000 / (v / 60));
@@ -677,9 +1110,9 @@
     }
 
     function autoEstimateVdot() {
-      const valid = state.activities.filter(a => a.distance_km >= 3 && a.duration_sec > 0);
+      const valid = state.activities.filter(a => a.group === 'running' && a.distance_km >= 3 && a.duration_sec > 0);
       if (!valid.length) {
-        alert('需要至少一筆 3 公里以上的跑步紀錄先可以估算 VDOT。');
+        alert('需要至少一筆 3 公里以上的「純跑步」紀錄先可以估算 VDOT。');
         return;
       }
       let bestVdot = 30;
@@ -696,7 +1129,7 @@
       recalculateAll();
     }
 
-    function updateTopCards(rhr, vdot, acwr, km28) {
+    function updateTopCards(rhr, vdot, acwrTotal, acwrRun, runKm28) {
       document.getElementById('cardRhr').textContent = state.health.rhr ? Math.round(state.health.rhr) : rhr;
       document.getElementById('cardRhrSub').textContent = state.health.rhr ? '來自 Garmin 每日健康摘要' : '手動設定靜息心率';
 
@@ -715,41 +1148,147 @@
       }
 
       document.getElementById('cardVo2').textContent = state.health.vo2max ? Number(state.health.vo2max).toFixed(1) : vdot;
-      document.getElementById('cardVo2Sub').textContent = `目前課表 VDOT 設定：${vdot}`;
+      document.getElementById('cardVo2Sub').textContent = `課表基準 VDOT：${vdot}`;
 
       const acwrEl = document.getElementById('cardAcwr');
+      const acwrRunEl = document.getElementById('cardRunAcwr');
       const acwrBadge = document.getElementById('cardAcwrBadge');
-      if (acwr !== null) {
-        acwrEl.textContent = acwr.toFixed(2);
-        if (acwr < 0.8) {
+      if (acwrTotal !== null) {
+        acwrEl.textContent = acwrTotal.toFixed(2);
+        acwrRunEl.textContent = acwrRun !== null ? `純跑 ${acwrRun.toFixed(2)}` : '';
+        const peak = Math.max(acwrTotal, acwrRun || 0);
+        if (peak < 0.8) {
           acwrBadge.textContent = '負荷偏低';
           acwrBadge.className = 'px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[11px]';
-        } else if (acwr <= 1.3) {
+        } else if (peak <= 1.3) {
           acwrBadge.textContent = '安全甜蜜點';
           acwrBadge.className = 'px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px]';
-        } else if (acwr <= 1.5) {
+        } else if (peak <= 1.5) {
           acwrBadge.textContent = '負荷偏高';
           acwrBadge.className = 'px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[11px]';
         } else {
           acwrBadge.textContent = '受傷高風險';
           acwrBadge.className = 'px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[11px]';
         }
-        document.getElementById('cardAcwrSub').textContent = `急性 ${state.metrics.acuteLoad} / 慢性週均 ${state.metrics.chronicLoad}`;
+        document.getElementById('cardAcwrSub').textContent = `總急性 ${state.metrics.acuteTotal} / 總週均 ${state.metrics.chronicTotal}`;
       } else {
         acwrEl.textContent = '--';
+        acwrRunEl.textContent = '';
         acwrBadge.textContent = '數據不足';
       }
 
-      document.getElementById('summaryTotalKm').textContent = `近 4 週：${km28.toFixed(1)} km`;
+      document.getElementById('summaryTotalKm').textContent = `近 4 週純跑：${runKm28.toFixed(1)} km`;
+    }
+
+    function renderReadinessAndPredictions(vdot, acwrTotal, acwrRun, recentStrength48h) {
+      const banner = document.getElementById('readinessBanner');
+      const badge = document.getElementById('readinessBadge');
+      const desc = document.getElementById('readinessDesc');
+      const strBadge = document.getElementById('strengthAlertBadge');
+
+      strBadge.classList.toggle('hidden', !recentStrength48h);
+
+      const hrvLow = (state.health.hrv_status || '').toUpperCase().includes('LOW');
+      const highLoad = (acwrTotal && acwrTotal > 1.35) || (acwrRun && acwrRun > 1.35);
+
+      if (hrvLow && highLoad) {
+        banner.className = 'glass-card rounded-2xl p-4 sm:p-5 border-l-4 border-l-rose-500 flex flex-col md:flex-row md:items-center justify-between gap-4';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300';
+        badge.textContent = '🔴 今日建議：強制恢復 / 交叉有氧替代';
+        desc.textContent = '昨夜 HRV 偏低且近期負荷高企，今日避免高強度間歇或長課，可改為 30–40 分鐘輕鬆單車或伸展。';
+      } else if (highLoad || hrvLow || recentStrength48h) {
+        banner.className = 'glass-card rounded-2xl p-4 sm:p-5 border-l-4 border-l-amber-500 flex flex-col md:flex-row md:items-center justify-between gap-4';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300';
+        badge.textContent = '🟡 今日建議：降載執行（Easy Run 為主）';
+        desc.textContent = recentStrength48h
+          ? '偵測到近 48 小時進行過肌力訓練，下肢可能仍有延遲性痠痛，建議今日跑步保持 Easy Run 心率區間。'
+          : '近期累積訓練負荷偏高或 HRV 略降，建議將強度課調整為輕鬆有氧跑，讓身體吸收訓練效果。';
+      } else {
+        banner.className = 'glass-card rounded-2xl p-4 sm:p-5 border-l-4 border-l-emerald-500 flex flex-col md:flex-row md:items-center justify-between gap-4';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300';
+        badge.textContent = '🟢 今日狀態：良好，可按計劃推進課表';
+        desc.textContent = '純跑步衝擊與全身總負荷均處於理想區間，可放心執行本週重點速度課或週末長課。';
+      }
+
+      const predictSec = distKm => {
+        const pct = distKm <= 5 ? 0.96 : (distKm <= 10 ? 0.915 : (distKm <= 21.1 ? 0.86 : 0.80));
+        const vo2 = vdot * pct;
+        const a = 0.000104, b = 0.182258, c = -(4.60 + vo2);
+        const v = (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+        return Math.round((distKm * 1000 / v) * 60);
+      };
+
+      const preds = [
+        { label: '5K 預測', sec: predictSec(5) },
+        { label: '10K 預測', sec: predictSec(10) },
+        { label: '半馬預測', sec: predictSec(21.0975) },
+        { label: '全馬預測', sec: predictSec(42.195) }
+      ];
+      document.getElementById('racePredictions').innerHTML = preds.map(p => `
+        <div class="rounded-xl bg-slate-900/80 border border-slate-800 px-2.5 py-2">
+          <div class="text-[10px] text-slate-400">${p.label}</div>
+          <div class="text-xs sm:text-sm font-bold text-sky-300 mt-0.5">${fmtDuration(p.sec)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderWorkoutCategoryBreakdown() {
+      const refDate = state.activities.length ? new Date(state.activities[0].date) : new Date();
+      const recent28 = state.activities.filter(a => {
+        const diff = (refDate - new Date(a.date)) / (1000 * 3600 * 24);
+        return diff >= 0 && diff < 28;
+      });
+
+      const runCount = recent28.filter(a => a.group === 'running').length;
+      const crossCount = recent28.filter(a => a.group === 'cross').length;
+      const strCount = recent28.filter(a => a.group === 'strength').length;
+
+      document.getElementById('activityMixSummary').innerHTML = `
+        <span class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30">🏃 純跑步：${runCount} 課</span>
+        <span class="px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">🚴 交叉有氧：${crossCount} 課</span>
+        <span class="px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-300 border border-purple-500/30">🏋️ 肌力/恢復：${strCount} 課</span>
+      `;
+
+      const buckets = [
+        { key: 'easy_rec', title: 'Easy / Recovery', cats: ['easy', 'recovery'], accent: 'border-emerald-500/40 bg-emerald-500/10' },
+        { key: 'tempo',    title: 'Tempo 節奏跑',    cats: ['tempo', 'progression'], accent: 'border-amber-500/40 bg-amber-500/10' },
+        { key: 'interval', title: 'Interval 間歇課', cats: ['interval'], accent: 'border-rose-500/40 bg-rose-500/10' },
+        { key: 'lsd',      title: 'LSD 長距離課',    cats: ['lsd'], accent: 'border-sky-500/40 bg-sky-500/10' },
+        { key: 'trail',    title: 'Trail / Race',    cats: ['trail', 'race'], accent: 'border-lime-500/40 bg-lime-500/10' },
+        { key: 'other',    title: '交叉有氧 & 肌力', cats: ['cross', 'strength', 'mobility'], accent: 'border-purple-500/40 bg-purple-500/10' }
+      ];
+
+      document.getElementById('workoutTypeCards').innerHTML = buckets.map(b => {
+        const items = recent28.filter(a => b.cats.includes(a.category));
+        const totalKm = items.reduce((s, a) => s + a.distance_km, 0);
+        const totalMin = Math.round(items.reduce((s, a) => s + a.duration_sec, 0) / 60);
+        const paced = items.filter(a => a.group === 'running' && a.pace_sec_km > 0);
+        const avgPace = paced.length ? Math.round(paced.reduce((s, a) => s + a.pace_sec_km, 0) / paced.length) : 0;
+
+        const metricLine = b.key === 'other'
+          ? `${items.length} 課 · ${totalMin} 分鐘`
+          : `${items.length} 課 · ${totalKm.toFixed(1)} km`;
+        const subLine = b.key === 'other'
+          ? `累積 TRIMP：${items.reduce((s, a) => s + (a.trimp || 0), 0)}`
+          : (avgPace ? `均速 ${fmtPace(avgPace)}/km` : '尚未有此類紀錄');
+
+        return `
+          <div class="rounded-xl border ${b.accent} p-3">
+            <div class="text-[11px] text-slate-300 font-medium">${b.title}</div>
+            <div class="text-sm sm:text-base font-bold text-white mt-0.5">${metricLine}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${subLine}</div>
+          </div>
+        `;
+      }).join('');
     }
 
     function renderPaceZonesBar() {
       const p = state.metrics.paces;
       const items = [
-        { label: 'E 輕鬆跑 (有氧基礎)', pace: `${fmtPace(p.E_fast)}–${fmtPace(p.E_slow)}`, color: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' },
-        { label: 'M 馬拉松配速', pace: `${fmtPace(p.M)}/km`, color: 'border-sky-500/40 bg-sky-500/10 text-sky-300' },
+        { label: 'E 輕鬆跑 (Easy / LSD)', pace: `${fmtPace(p.E_fast)}–${fmtPace(p.E_slow)}`, color: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' },
+        { label: 'M 馬拉松配速 (MP)', pace: `${fmtPace(p.M)}/km`, color: 'border-sky-500/40 bg-sky-500/10 text-sky-300' },
         { label: 'T 乳酸閾值 (Tempo)', pace: `${fmtPace(p.T)}/km`, color: 'border-amber-500/40 bg-amber-500/10 text-amber-300' },
-        { label: 'I 最大攝氧間歇', pace: `${fmtPace(p.I)}/km`, color: 'border-orange-500/40 bg-orange-500/10 text-orange-300' },
+        { label: 'I 最大攝氧 (Interval)', pace: `${fmtPace(p.I)}/km`, color: 'border-orange-500/40 bg-orange-500/10 text-orange-300' },
         { label: 'R 速度重複衝刺', pace: `${fmtPace(p.R)}/km`, color: 'border-rose-500/40 bg-rose-500/10 text-rose-300' }
       ];
       document.getElementById('paceZonesBar').innerHTML = items.map(it => `
@@ -762,7 +1301,6 @@
 
     // 5. Render Chart.js Graphs
     function renderCharts(zonesDur) {
-      // Weekly aggregation (last 6 weeks)
       const weeks = [];
       const now = state.activities.length ? new Date(state.activities[0].date) : new Date();
       for (let w = 5; w >= 0; w--) {
@@ -770,15 +1308,22 @@
         end.setDate(now.getDate() - w * 7);
         const start = new Date(end);
         start.setDate(end.getDate() - 6);
-        let km = 0, trimp = 0;
+        let runKm = 0, runTrimp = 0, totalTrimp = 0;
         state.activities.forEach(a => {
           const d = new Date(a.date);
-          if (d >= start && d <= end) { km += a.distance_km; trimp += a.trimp; }
+          if (d >= start && d <= end) {
+            totalTrimp += a.trimp;
+            if (a.group === 'running') {
+              runKm += a.distance_km;
+              runTrimp += a.trimp;
+            }
+          }
         });
         weeks.push({
           label: `${start.getMonth()+1}/${start.getDate()}`,
-          km: Number(km.toFixed(1)),
-          trimp
+          runKm: Number(runKm.toFixed(1)),
+          runTrimp,
+          totalTrimp
         });
       }
 
@@ -789,9 +1334,9 @@
           datasets: [
             {
               type: 'bar',
-              label: '週跑量 (km)',
-              data: weeks.map(w => w.km),
-              backgroundColor: 'rgba(56, 189, 248, 0.55)',
+              label: '純跑步週跑量 (km)',
+              data: weeks.map(w => w.runKm),
+              backgroundColor: 'rgba(56, 189, 248, 0.5)',
               borderColor: '#38bdf8',
               borderWidth: 1,
               borderRadius: 6,
@@ -799,13 +1344,25 @@
             },
             {
               type: 'line',
-              label: 'TRIMP 負荷',
-              data: weeks.map(w => w.trimp),
+              label: '全身總 TRIMP (含單車/重訓)',
+              data: weeks.map(w => w.totalTrimp),
               borderColor: '#f59e0b',
               backgroundColor: '#f59e0b',
               tension: 0.35,
               borderWidth: 2.5,
               pointRadius: 3,
+              yAxisID: 'y1'
+            },
+            {
+              type: 'line',
+              label: '純跑步 TRIMP',
+              data: weeks.map(w => w.runTrimp),
+              borderColor: '#34d399',
+              backgroundColor: '#34d399',
+              borderDash: [4, 4],
+              tension: 0.35,
+              borderWidth: 2,
+              pointRadius: 2.5,
               yAxisID: 'y1'
             }
           ]
@@ -822,16 +1379,15 @@
         }
       });
 
-      // Zone Doughnut
       const totalMin = zonesDur.reduce((a, b) => a + b, 0);
       const lowPct = totalMin > 0 ? Math.round(((zonesDur[0] + zonesDur[1]) / totalMin) * 100) : 0;
       const highPct = totalMin > 0 ? 100 - lowPct : 0;
       document.getElementById('polarizationBadge').textContent = totalMin > 0 ? `${lowPct}% 低強 / ${highPct}% 中高強` : '--';
       document.getElementById('polarizationAdvice').textContent = totalMin === 0
-        ? '匯入紀錄後顯示強度分佈'
+        ? '匯入純跑步紀錄後顯示強度分佈'
         : (lowPct >= 75
-            ? '✅ 符合 80/20 兩極化原則，有氧基礎穩固！'
-            : '⚠️ 中高強度比例偏高（垃圾里數風險），建議慢跑再放慢心率。');
+            ? '✅ 純跑步符合 80/20 原則，Easy Run 心率控制理想！'
+            : '⚠️ 中高強度比例偏高，建議將 Easy Run 與 LSD 配速再放慢。');
 
       if (zoneChartInstance) zoneChartInstance.destroy();
       zoneChartInstance = new Chart(document.getElementById('zoneChart'), {
@@ -852,23 +1408,22 @@
         }
       });
 
-      // Aerobic Efficiency EF Trend
-      const efActs = [...state.activities].filter(a => a.ef !== null).reverse().slice(-15);
+      const efActs = [...state.activities].filter(a => a.group === 'running' && a.ef !== null).reverse().slice(-15);
       const efBadge = document.getElementById('efTrendBadge');
       if (efActs.length >= 2) {
         const diff = (efActs[efActs.length - 1].ef - efActs[0].ef).toFixed(2);
-        efBadge.textContent = diff >= 0 ? `近期趨勢 +${diff} (有氧進步)` : `近期變化 ${diff}`;
+        efBadge.textContent = diff >= 0 ? `純跑趨勢 +${diff} (有氧進步)` : `近期變化 ${diff}`;
       } else {
-        efBadge.textContent = '需至少 2 筆含心率紀錄';
+        efBadge.textContent = '需至少 2 筆含心率純跑紀錄';
       }
 
       if (efChartInstance) efChartInstance.destroy();
       efChartInstance = new Chart(document.getElementById('efChart'), {
         type: 'line',
         data: {
-          labels: efActs.map(a => a.date.slice(5)),
+          labels: efActs.map(a => `${a.date.slice(5)} (${(WORKOUT_CATEGORIES[a.category] || {}).short || ''})`),
           datasets: [{
-            label: '有氧效率 EF (速度 m/min ÷ 平均心率)',
+            label: '純跑步 GAP 有氧效率 EF',
             data: efActs.map(a => a.ef),
             borderColor: '#34d399',
             backgroundColor: 'rgba(52, 211, 153, 0.15)',
@@ -882,7 +1437,7 @@
           maintainAspectRatio: false,
           plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
           scales: {
-            x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } },
+            x: { ticks: { color: '#94a3b8', maxRotation: 25 }, grid: { color: 'rgba(148,163,184,0.08)' } },
             y: { ticks: { color: '#34d399' }, grid: { color: 'rgba(148,163,184,0.08)' } }
           }
         }
@@ -895,7 +1450,7 @@
       const daysPerWeek = Number(document.getElementById('inputDaysPerWeek').value) || 4;
       const raceDateVal = document.getElementById('inputRaceDate').value;
       const p = state.metrics.paces;
-      const acwr = state.metrics.acwr || 1.0;
+      const acwrPeak = Math.max(state.metrics.acwrTotal || 1.0, state.metrics.acwrRun || 1.0);
       const hrvLow = (state.health.hrv_status || '').toUpperCase().includes('LOW');
 
       let weeksToRace = 10;
@@ -908,23 +1463,22 @@
       else if (weeksToRace <= 5) phase = '巔峰模擬期 (Peak)';
       else if (weeksToRace >= 10) phase = '有氧基礎期 (Base)';
 
-      const fatigued = acwr > 1.35 || hrvLow;
+      const fatigued = acwrPeak > 1.35 || hrvLow;
       if (fatigued) phase += ' · ⚠️ 疲勞保護模式';
       document.getElementById('planPhaseBadge').textContent = phase;
 
       document.getElementById('planRationale').textContent = fatigued
-        ? `偵測到負荷偏高（ACWR ${acwr}）或 HRV 偏低，本週自動降低高強度比例並增加恢復日，避免過度訓練。`
-        : `距離目標賽事約 ${weeksToRace} 週，依循 80/20 強度分配與你目前的 VDOT 配速編排未來 7 日課表。`;
+        ? `偵測到總負荷或純跑負荷偏高（ACWR ${acwrPeak.toFixed(2)}）或 HRV 偏低，本週自動降低高強度比例並加強恢復。`
+        : `距離目標賽事約 ${weeksToRace} 週，依循 80/20 強度分配與 VDOT 配速編排未來 7 日課表（含肌力交叉建議）。`;
 
       const longKm = goal === 'FM' ? 22 : (goal === 'HM' ? 15 : (goal === 'TRAIL' ? 16 : 10));
       const easyKm = goal === 'FM' ? 8 : 6;
       const tempoDesc = fatigued
-        ? `輕鬆有氧跑 ${easyKm} km（配速 ${fmtPace(p.E_fast)}–${fmtPace(p.E_slow)}/km，HR Zone 2）`
+        ? `改為 Easy Run ${easyKm} km（配速 ${fmtPace(p.E_fast)}–${fmtPace(p.E_slow)}/km，HR Zone 2）`
         : (goal === '5K' || goal === '10K'
-            ? `熱身 2km + 5x1000m 間歇（配速 ${fmtPace(p.I)}/km，間休 90 秒）+ 冷卻 1.5km`
-            : `熱身 2km + 25 分鐘乳酸閾值節奏跑（配速 ${fmtPace(p.T)}/km，HR Zone 4）+ 冷卻 1.5km`);
+            ? `熱身 2km + Interval 5x1000m（配速 ${fmtPace(p.I)}/km，間休 90 秒）+ 冷卻 1.5km`
+            : `熱身 2km + Tempo Run 25 分鐘（配速 ${fmtPace(p.T)}/km，HR Zone 4）+ 冷卻 1.5km`);
 
-      // Schedule patterns for 3, 4, 5, 6 days/week (Mon=0 .. Sun=6)
       const schedules = {
         3: [1, 3, 6],
         4: [1, 3, 5, 6],
@@ -940,31 +1494,36 @@
       for (let i = 0; i < 7; i++) {
         const d = new Date(today);
         d.setDate(today.getDate() + i);
-        const dow = (d.getDay() + 6) % 7; // Mon=0..Sun=6
+        const dow = (d.getDay() + 6) % 7;
         const dateStr = d.toISOString().slice(0, 10);
-        let title = '完全休息 / 伸展放鬆', tag = '休息日', detail = '進行 15 分鐘滾筒放鬆或核心伸展，確保充足睡眠促進超補償。', color = 'border-slate-700/80 bg-slate-900/40';
+        let title = dow === 4 ? '肌力與核心 / 伸展' : '完全休息日';
+        let tag = dow === 4 ? '肌力訓練' : '休息恢復';
+        let detail = dow === 4
+          ? '進行 30 分鐘下肢穩定與核心訓練（深蹲、單腳硬舉、平板支撐），提升跑步經濟性。'
+          : '滾筒放鬆小腿與股四頭肌，確保充足睡眠促進超補償。';
+        let color = dow === 4 ? 'border-purple-500/40 bg-purple-500/10' : 'border-slate-700/80 bg-slate-900/40';
 
         if (activeDays.includes(dow)) {
           if (dow === 6) {
             const adjLong = weeksToRace <= 2 ? Math.round(longKm * 0.65) : (fatigued ? Math.round(longKm * 0.75) : longKm);
-            title = `週末長課 LSD ${adjLong} km`;
-            tag = '有氧耐力';
-            detail = `全程保持對話節奏（配速 ${fmtPace(p.E_fast)}–${fmtPace(p.E_slow)}/km，HR Zone 2），每 45 分鐘補充水分與電解質。`;
+            title = `LSD 長距離慢跑 ${adjLong} km`;
+            tag = 'LSD 長課';
+            detail = `全程維持對話節奏（配速 ${fmtPace(p.E_fast)}–${fmtPace(p.E_slow)}/km，HR Zone 2），每 45 分鐘補充水分與電解質。`;
             color = 'border-sky-500/40 bg-sky-500/10';
           } else if (dow === 3) {
-            title = fatigued ? `降載恢復跑 ${easyKm} km` : '質量主課表 (閾值 / 間歇)';
-            tag = fatigued ? '恢復調整' : '重點強度';
+            title = fatigued ? `降載 Easy Run ${easyKm} km` : (goal === '5K' || goal === '10K' ? 'Interval 間歇速度課' : 'Tempo Run 節奏跑');
+            tag = fatigued ? 'Easy Run' : (goal === '5K' || goal === '10K' ? 'Interval' : 'Tempo Run');
             detail = tempoDesc;
             color = fatigued ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-amber-500/40 bg-amber-500/10';
           } else if (dow === 5) {
-            title = `輕鬆跑 ${easyKm} km + 4x100m 加速跑`;
-            tag = '神經喚醒';
-            detail = `輕鬆跑 ${easyKm} km（${fmtPace(p.E_slow)}/km），最後加入 4 組 100m 漸速跑（Strides）維持步頻與跑姿彈性。`;
+            title = `Easy Run ${easyKm} km + 4x100m`;
+            tag = 'Easy Run';
+            detail = `輕鬆跑 ${easyKm} km（${fmtPace(p.E_slow)}/km），尾段加 4 組 100m 漸速跑維持步頻與跑姿彈性。`;
             color = 'border-emerald-500/40 bg-emerald-500/10';
           } else {
-            title = `基礎有氧跑 ${easyKm} km`;
-            tag = 'Zone 2 基礎';
-            detail = `穩定維持儲備心率 60–70%（配速 ${fmtPace(p.E_fast)}–${fmtPace(p.E_slow)}/km），切勿因狀態好而愈跑愈快。`;
+            title = `Easy Run 基礎有氧 ${easyKm} km`;
+            tag = 'Easy Run';
+            detail = `穩定維持儲備心率 60–70%（配速 ${fmtPace(p.E_fast)}–${fmtPace(p.E_slow)}/km），避免跑太快變垃圾里數。`;
             color = 'border-emerald-500/40 bg-emerald-500/10';
           }
         }
@@ -995,7 +1554,7 @@
       const btn = document.getElementById('aiCoachBtn');
 
       if (!apiKey) {
-        alert('請先喺左邊輸入框貼上你嘅 Gemini API Key（免費可於 Google AI Studio 申請），金鑰只會儲存喺你手機／電腦瀏覽器本機。');
+        alert('請先喺左邊輸入框貼上你嘅 Gemini API Key（免費可於 Google AI Studio 申請），金鑰只會儲存喺本機瀏覽器。');
         return;
       }
       localStorage.setItem('gemini_api_key', apiKey);
@@ -1003,23 +1562,32 @@
       btn.disabled = true;
       btn.textContent = '⏳ AI 教練分析中...';
       outBox.classList.remove('hidden');
-      outBox.textContent = '正在綜合你嘅 Garmin 數據同目標賽事撰寫專業建議...';
+      outBox.textContent = '正在綜合你嘅分類訓練數據（Easy / Tempo / LSD / 交叉重訓）撰寫專業建議...';
+
+      const recentLogs = state.activities.slice(0, 10).map(a => {
+        const catLabel = (WORKOUT_CATEGORIES[a.category] || {}).label || a.category;
+        const distPart = a.distance_km > 0 ? `${a.distance_km}km` : `${Math.round(a.duration_sec/60)}分鐘`;
+        const pacePart = (a.group === 'running' && a.pace_sec_km) ? `配速 ${fmtPace(a.pace_sec_km)}/km` : '';
+        return `  * ${a.date} [${catLabel}] ${a.name} (${distPart}, ${pacePart}, 均心 ${a.avg_hr || '--'}, TRIMP ${a.trimp})`;
+      }).join('\n');
 
       const prompt = `你係一位專業嘅香港長跑與馬拉松教練（請用自然、地道嘅繁體中文回答）。
-跑手最新生理與訓練數據：
+跑手最新生理與分流訓練數據：
 - VDOT 跑力：${document.getElementById('inputVdot').value}
 - 靜息心率 RHR：${document.getElementById('inputRhr').value} bpm，最大心率：${document.getElementById('inputMaxHr').value} bpm
 - 昨夜 HRV：${state.health.hrv || '未知'} (${state.health.hrv_status || '無狀態'})
-- ACWR 急慢性負荷比：${state.metrics.acwr || '未知'}（急性負荷 ${state.metrics.acuteLoad} / 慢性週均 ${state.metrics.chronicLoad}）
+- 雙軌 ACWR：全身總負荷 ACWR = ${state.metrics.acwrTotal || '未知'}；純跑步衝擊 ACWR = ${state.metrics.acwrRun || '未知'}
+- 近 10 次分類訓練紀錄：
+${recentLogs}
 - 目標賽事：${document.getElementById('inputGoalDist').value}，比賽日期：${document.getElementById('inputRaceDate').value}
 - 目前系統排程未來 7 日課表：
-${state.currentPlan.map(p => `  * ${p.dayLabel}: ${p.title} - ${p.detail}`).join('\n')}
+${state.currentPlan.map(p => `  * ${p.dayLabel}: [${p.tag}] ${p.title} - ${p.detail}`).join('\n')}
 
-跑手補充要求：${userNote || '請點評我目前嘅訓練負荷同恢復狀態，並提供針對性調整建議。'}
+跑手補充要求：${userNote || '請點評我各類課表（Easy Run、Tempo、LSD 及交叉/肌力）嘅執行比例與負荷，並提供針對性調整建議。'}
 
 請直接給予：
-1. 數據狀態點評（負荷、恢復、有氧效率）
-2. 調整後嘅具體課表建議（列明配速與心率區間）
+1. 各類課表執行與雙軌負荷點評（留意 Easy Run 係咪夠慢、Tempo/LSD 表現、以及肌力/交叉訓練影響）
+2. 調整後嘅未來 7 日課表建議（列明訓練類別、目標配速與心率區間）
 3. 恢復與補給貼士`;
 
       try {
@@ -1063,7 +1631,7 @@ ${state.currentPlan.map(p => `  * ${p.dayLabel}: ${p.title} - ${p.detail}`).join
           `DTSTAMP:${dt}T000000Z`,
           `DTSTART:${dt}T070000`,
           `DTEND:${dt}T081500`,
-          `SUMMARY:🏃 ${p.title}`,
+          `SUMMARY:🏃 [${p.tag}] ${p.title}`,
           `DESCRIPTION:${p.detail.replace(/\n/g, '\\n')}`,
           'END:VEVENT'
         );
@@ -1086,24 +1654,74 @@ ${state.currentPlan.map(p => `  * ${p.dayLabel}: ${p.title} - ${p.detail}`).join
 
     // 9. Render Recent Activities Table
     function renderActivitiesTable() {
-      document.getElementById('activityCountLabel').textContent = `共 ${state.activities.length} 筆紀錄`;
+      const filtered = state.activities.filter(a => {
+        if (state.tableFilter === 'ALL') return true;
+        if (state.tableFilter === 'RUNNING') return a.group === 'running';
+        if (state.tableFilter === 'easy_rec') return a.category === 'easy' || a.category === 'recovery';
+        if (state.tableFilter === 'quality') return a.category === 'tempo' || a.category === 'interval' || a.category === 'progression';
+        if (state.tableFilter === 'lsd') return a.category === 'lsd';
+        if (state.tableFilter === 'OTHER') return a.group !== 'running';
+        return true;
+      });
+
+      document.getElementById('activityCountLabel').textContent = `顯示 ${filtered.length} / 共 ${state.activities.length} 筆`;
       const tbody = document.getElementById('activitiesTableBody');
-      if (!state.activities.length) {
-        tbody.innerHTML = '<tr><td colspan="8" class="py-6 text-center text-slate-500">暫無訓練紀錄</td></tr>';
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-500">此篩選條件下暫無訓練紀錄</td></tr>';
         return;
       }
-      tbody.innerHTML = state.activities.slice(0, 30).map(a => `
-        <tr class="hover:bg-slate-800/40 transition">
-          <td class="py-2.5 px-3 text-slate-300 whitespace-nowrap">${a.date}</td>
-          <td class="py-2.5 px-3 font-medium text-white">${escapeHtml(a.name)}</td>
-          <td class="py-2.5 px-3 text-right text-sky-300 font-semibold">${a.distance_km.toFixed(2)} km</td>
-          <td class="py-2.5 px-3 text-right text-slate-300">${fmtDuration(a.duration_sec)}</td>
-          <td class="py-2.5 px-3 text-right text-slate-200">${a.pace_sec_km ? fmtPace(a.pace_sec_km) + '/km' : '--'}</td>
-          <td class="py-2.5 px-3 text-right text-rose-300">${a.avg_hr ? Math.round(a.avg_hr) + ' bpm' : '--'}</td>
-          <td class="py-2.5 px-3 text-right text-amber-300 font-medium">${a.trimp || '--'}</td>
-          <td class="py-2.5 px-3 text-right text-emerald-300">${a.ef || '--'}</td>
-        </tr>
-      `).join('');
+
+      tbody.innerHTML = filtered.slice(0, 40).map(a => {
+        const catMeta = WORKOUT_CATEGORIES[a.category] || WORKOUT_CATEGORIES.easy;
+        const optionsHtml = `
+          <optgroup label="🏃 跑步課表分類">
+            <option value="easy" ${a.category === 'easy' ? 'selected' : ''}>Easy Run 輕鬆跑</option>
+            <option value="recovery" ${a.category === 'recovery' ? 'selected' : ''}>Recovery Run 恢復跑</option>
+            <option value="tempo" ${a.category === 'tempo' ? 'selected' : ''}>Tempo Run 節奏跑</option>
+            <option value="interval" ${a.category === 'interval' ? 'selected' : ''}>Interval 間歇/速度課</option>
+            <option value="lsd" ${a.category === 'lsd' ? 'selected' : ''}>LSD 長距離慢跑</option>
+            <option value="progression" ${a.category === 'progression' ? 'selected' : ''}>MP / Progression 漸速</option>
+            <option value="trail" ${a.category === 'trail' ? 'selected' : ''}>Trail / Hill 越野斜坡</option>
+            <option value="race" ${a.category === 'race' ? 'selected' : ''}>Race 比賽日</option>
+          </optgroup>
+          <optgroup label="🚴 其他活動分類">
+            <option value="cross" ${a.category === 'cross' ? 'selected' : ''}>交叉有氧 (單車/游水/行山)</option>
+            <option value="strength" ${a.category === 'strength' ? 'selected' : ''}>肌力 / 重訓 / 核心</option>
+            <option value="mobility" ${a.category === 'mobility' ? 'selected' : ''}>瑜伽 / 伸展恢復</option>
+          </optgroup>
+        `;
+
+        const distText = a.distance_km > 0 ? `${a.distance_km.toFixed(2)} km` : '--';
+        const paceText = (a.group === 'running' && a.pace_sec_km)
+          ? `${fmtPace(a.pace_sec_km)}/km`
+          : (a.distance_km > 0 && a.duration_sec > 0
+              ? `${(a.distance_km / (a.duration_sec / 3600)).toFixed(1)} km/h`
+              : (a.group === 'strength' ? '肌力負荷' : '--'));
+
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-2.5 px-3 text-slate-300 whitespace-nowrap">${a.date}</td>
+            <td class="py-2.5 px-3 font-medium text-white">
+              <div>${escapeHtml(a.name)}</div>
+              ${a.elevation_gain > 30 ? `<div class="text-[10px] text-slate-400">爬升 +${Math.round(a.elevation_gain)}m</div>` : ''}
+            </td>
+            <td class="py-2.5 px-3 whitespace-nowrap">
+              <select
+                aria-label="選擇訓練類別"
+                onchange="onChangeWorkoutCategory('${escapeHtml(a.key)}', this.value)"
+                class="tag-select rounded-lg border ${catMeta.badgeClass} bg-slate-900/90 px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-sky-400 cursor-pointer">
+                ${optionsHtml}
+              </select>
+            </td>
+            <td class="py-2.5 px-3 text-right text-sky-300 font-semibold whitespace-nowrap">${distText}</td>
+            <td class="py-2.5 px-3 text-right text-slate-300 whitespace-nowrap">${fmtDuration(a.duration_sec)}</td>
+            <td class="py-2.5 px-3 text-right text-slate-200 whitespace-nowrap">${paceText}</td>
+            <td class="py-2.5 px-3 text-right text-rose-300 whitespace-nowrap">${a.avg_hr ? Math.round(a.avg_hr) + ' bpm' : '--'}</td>
+            <td class="py-2.5 px-3 text-right text-amber-300 font-medium whitespace-nowrap">${a.trimp || '--'}</td>
+            <td class="py-2.5 px-3 text-right text-emerald-300 whitespace-nowrap">${a.ef || '--'}</td>
+          </tr>
+        `;
+      }).join('');
     }
 
     function fmtPace(sec) {
