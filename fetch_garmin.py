@@ -24,9 +24,27 @@ def get_access_token(api_key: str) -> str:
 def safe_get(path: str, headers: dict, params: dict = None):
     resp = requests.get(f"{BASE_URL}{path}", headers=headers, params=params, timeout=25)
     if resp.status_code != 200:
-        print(f"Warning: {path} returned HTTP {resp.status_code}")
+        print(f"Warning: {path} returned HTTP {resp.status_code}: {resp.text[:200]}")
         return None
     return resp.json()
+
+
+def unwrap_records(payload, preferred_keys=None):
+    """Safely extract a list of dict records from Garmin API list or wrapped dict responses."""
+    if not payload:
+        return []
+    if isinstance(payload, list):
+        return [item for item in payload if isinstance(item, dict)]
+    if isinstance(payload, dict):
+        for key in (preferred_keys or []):
+            val = payload.get(key)
+            if isinstance(val, list):
+                return [item for item in val if isinstance(item, dict)]
+        for val in payload.values():
+            if isinstance(val, list):
+                return [item for item in val if isinstance(item, dict)]
+        return [payload]
+    return []
 
 
 def main():
@@ -40,15 +58,17 @@ def main():
     start_7d = (now - timedelta(days=7)).strftime("%Y-%m-%d")
 
     # 1. Fetch last 60 days of activities
-    raw_activities = safe_get(
+    raw_act_resp = safe_get(
         "/activitylist-service/activities/search/activities",
         headers,
         params={"start": 0, "limit": 60, "startDate": start_60d, "endDate": end_date},
-    ) or []
+    )
+    raw_activities = unwrap_records(raw_act_resp, ["activities", "activityList", "items"])
 
     activities = []
     for a in raw_activities:
-        act_type = (a.get("activityType") or {}).get("typeKey", "running")
+        act_type_obj = a.get("activityType")
+        act_type = act_type_obj.get("typeKey", "running") if isinstance(act_type_obj, dict) else str(act_type_obj or "running")
         dist_m = float(a.get("distance") or 0)
         dur_s = float(a.get("duration") or a.get("movingDuration") or 0)
         avg_hr = a.get("averageHR")
@@ -78,30 +98,45 @@ def main():
             "calories": a.get("calories"),
         })
 
-    # 2. Fetch last 7 days of health summaries (Resting HR, HRV, VO2 Max)
-    daily_summaries = safe_get(
+    # 2. Fetch last 7 days of daily summaries (Resting HR)
+    daily_resp = safe_get(
         "/usersummary-service/v2/dailysummaries",
         headers,
         params={"startDate": start_7d, "endDate": end_date},
-    ) or []
-    rhr = next((d.get("restingHeartRate") for d in reversed(daily_summaries) if d.get("restingHeartRate")), None)
-
-    hrv_data = safe_get(f"/hrv-service/hrv/daily/{start_7d}/{end_date}", headers) or {}
-    hrv_summaries = (
-        hrv_data.get("hrvSummaries")
-        if isinstance(hrv_data, dict)
-        else (hrv_data if isinstance(hrv_data, list) else [])
     )
+    daily_summaries = unwrap_records(daily_resp, ["dailySummaries", "userDailySummaries", "items"])
+    rhr = next(
+        (
+            d.get("restingHeartRate") or d.get("averageRestingHeartRate")
+            for d in reversed(daily_summaries)
+            if d.get("restingHeartRate") or d.get("averageRestingHeartRate")
+        ),
+        None,
+    )
+
+    # Fallback: check single-day heart rate endpoint if dailysummaries had no RHR
+    if rhr is None:
+        for offset in range(3):
+            day_str = (now - timedelta(days=offset)).strftime("%Y-%m-%d")
+            hr_resp = safe_get("/wellness-service/wellness/dailyHeartRate", headers, params={"date": day_str})
+            if isinstance(hr_resp, dict) and hr_resp.get("restingHeartRate"):
+                rhr = hr_resp.get("restingHeartRate")
+                break
+
+    # 3. Fetch last 7 days of HRV
+    hrv_resp = safe_get(f"/hrv-service/hrv/daily/{start_7d}/{end_date}", headers)
+    hrv_summaries = unwrap_records(hrv_resp, ["hrvSummaries", "items"])
     latest_hrv = next((h for h in reversed(hrv_summaries) if h.get("lastNightAvg")), {})
 
-    vo2_data = safe_get(f"/metrics-service/metrics/maxmet/daily/{start_7d}/{end_date}", headers) or []
-    vo2_list = vo2_data if isinstance(vo2_data, list) else []
+    # 4. Fetch last 7 days of VO2 Max
+    vo2_resp = safe_get(f"/metrics-service/metrics/maxmet/daily/{start_7d}/{end_date}", headers)
+    vo2_list = unwrap_records(vo2_resp, ["maxMetDaily", "items"])
     latest_vo2 = next(
         (
             (v.get("generic") or {}).get("vo2MaxPreciseValue")
             or (v.get("generic") or {}).get("vo2MaxValue")
             for v in reversed(vo2_list)
-            if isinstance(v, dict) and v.get("generic")
+            if isinstance(v.get("generic"), dict)
         ),
         None,
     )
@@ -123,7 +158,7 @@ def main():
     os.makedirs("data", exist_ok=True)
     with open("data/garmin_data.json", "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
-    print(f"Synced {len(activities)} activities successfully.")
+    print(f"Synced {len(activities)} activities | RHR={rhr} | HRV={latest_hrv.get('lastNightAvg')} | VO2Max={latest_vo2}")
 
 
 if __name__ == "__main__":
