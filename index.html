@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#020617" />
   <meta name="apple-mobile-web-app-title" content="渣馬 Sub 3:30 教練" />
   <title>渣馬 Sub 3:30 備戰儀表板 &amp; Garmin 數據分析</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -15,7 +16,15 @@
       font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: #0f172a;
       color: #f1f5f9;
-      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+    .safe-top-header {
+      padding-top: calc(0.55rem + env(safe-area-inset-top, 0px));
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+    }
+    .app-section {
+      scroll-margin-top: calc(7.5rem + env(safe-area-inset-top, 0px));
     }
     .glass-card {
       background: rgba(30, 41, 59, 0.78);
@@ -39,9 +48,9 @@
 </head>
 <body class="min-h-screen antialiased selection:bg-sky-500/30 selection:text-sky-200">
 
-  <!-- Top Header + Mobile Quick Jump Strip -->
-  <header class="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/90 backdrop-blur-md">
-    <div class="max-w-7xl mx-auto px-3.5 sm:px-6 pt-2.5 pb-2 space-y-2">
+  <!-- Top Header + Mobile Quick Jump Strip (Dynamic Island Safe-Area Protected) -->
+  <header class="safe-top-header sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-3.5 sm:px-6 pb-2 space-y-2">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
@@ -2672,7 +2681,8 @@ ${state.currentPlan.map(p => `  * ${p.dayLabel}: [${p.tag}] ${p.title} - ${p.det
         }
         if (focusViewMode) return;
 
-        const scrollPos = window.scrollY + 160;
+        const headerH = document.querySelector('header')?.offsetHeight || 120;
+        const scrollPos = window.scrollY + headerH + 28;
         let current = sectionIds[0];
         for (const id of sectionIds) {
           const el = document.getElementById(id);
