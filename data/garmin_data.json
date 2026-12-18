@@ -1,5 +1,5 @@
 {
-  "synced_at": "2026-12-18 12:43:56 HKT",
+  "synced_at": "2026-12-18 21:48:50 HKT",
   "health": {
     "resting_hr": 52,
     "rhr": 52,
@@ -10,6 +10,26 @@
     "vo2max": 52.2
   },
   "activities": [
+    {
+      "id": 25432546907,
+      "date": "2026-12-18",
+      "startTimeLocal": "2026-12-18 18:27:47",
+      "name": "跑步機",
+      "activityName": "跑步機",
+      "type": "treadmill_running",
+      "distance_km": 4.61,
+      "distance": 4607.1201171875,
+      "duration_sec": 1729,
+      "duration": 1728.7110595703125,
+      "avg_hr": 142.0,
+      "averageHR": 142.0,
+      "max_hr": 149.0,
+      "maxHR": 149.0,
+      "pace_sec_km": 375,
+      "cadence": 160.65625,
+      "elevation_gain": null,
+      "calories": 340.0
+    },
     {
       "id": 25414029824,
       "date": "2026-12-16",
