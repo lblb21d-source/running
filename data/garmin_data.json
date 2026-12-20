@@ -1,5 +1,5 @@
 {
-  "synced_at": "2026-12-20 12:37:22 HKT",
+  "synced_at": "2026-12-20 21:49:54 HKT",
   "health": {
     "resting_hr": 56,
     "rhr": 56,
@@ -10,6 +10,26 @@
     "vo2max": 52.2
   },
   "activities": [
+    {
+      "id": 25450148074,
+      "date": "2026-12-20",
+      "startTimeLocal": "2026-12-20 14:36:35",
+      "name": "新界 跑步",
+      "activityName": "新界 跑步",
+      "type": "running",
+      "distance_km": 22.04,
+      "distance": 22038.75,
+      "duration_sec": 7816,
+      "duration": 7815.75390625,
+      "avg_hr": 157.0,
+      "averageHR": 157.0,
+      "max_hr": 182.0,
+      "maxHR": 182.0,
+      "pace_sec_km": 355,
+      "cadence": 169.59375,
+      "elevation_gain": 112.0,
+      "calories": 1712.0
+    },
     {
       "id": 25432546907,
       "date": "2026-12-18",
