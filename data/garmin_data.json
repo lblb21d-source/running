@@ -1,10 +1,10 @@
 {
-  "synced_at": "2026-12-25 07:36:08 HKT",
+  "synced_at": "2026-12-25 12:51:52 HKT",
   "health": {
-    "resting_hr": 59,
-    "rhr": 59,
-    "hrv_last_night": 65,
-    "hrv": 65,
+    "resting_hr": 55,
+    "rhr": 55,
+    "hrv_last_night": 60,
+    "hrv": 60,
     "hrv_status": "BALANCED",
     "vo2_max": 52.2,
     "vo2max": 52.2
